@@ -42,6 +42,15 @@ const legacyRedirects: Array<[string, string]> = [
   ["/research-proposal-guidance", "/academic#research-consulting"],
 ];
 
+/**
+ * TRD Office (a separate Next.js app) is served under /portals on this domain, so staff, clients and team
+ * members sign in on theresearchdesks.com rather than a vercel.app URL. The office app is built with
+ * BASE_PATH=/portals, so its own pages and assets already live under that prefix and the rewrite below is a
+ * straight pass-through. Override the origin with OFFICE_ORIGIN to point a preview of this site at a preview
+ * of the office.
+ */
+const OFFICE_ORIGIN = (process.env.OFFICE_ORIGIN ?? "https://trd-office.vercel.app").replace(/\/$/, "");
+
 const isDev = process.env.NODE_ENV !== "production";
 // Non-essential integrations (analytics, marketing, embeds) configured by env;
 // their origins are allowed only when switched on. They still load only after consent.
@@ -117,6 +126,37 @@ const portalHeaders = [
   { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
 ];
 
+/**
+ * The office app sets its own nosniff, Referrer-Policy, Permissions-Policy and X-Frame-Options, and those pass
+ * through the rewrite — repeating them here would send each header twice. These are the ones it does not set.
+ * Everything it loads (scripts, styles, API calls, uploaded files via /api/files) is same-origin once proxied,
+ * so 'self' is enough; the site-wide CSP would have blocked its inline bootstrap script.
+ */
+const officeCsp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "media-src 'self'",
+  "frame-src 'self'",
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+const officeHeaders = [
+  { key: "Content-Security-Policy", value: officeCsp },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  // A private operations app: never index it, and never follow links out of it.
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Dev only: let phones/tablets on the same Wi-Fi load the dev server's scripts
@@ -153,12 +193,21 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return portals.map((p) => ({ source: `/${p}`, destination: `/${p}.html` }));
+    return {
+      // Checked before the filesystem so the office app owns every path under /portals. ":path+" needs at least
+      // one segment, which deliberately leaves bare /portals to this site's own hub page.
+      beforeFiles: [{ source: "/portals/:path+", destination: `${OFFICE_ORIGIN}/portals/:path+` }],
+      // Unchanged: an array return is exactly afterFiles, so the legacy Apps Script portals behave as before.
+      afterFiles: portals.map((p) => ({ source: `/${p}`, destination: `/${p}.html` })),
+      fallback: [],
+    };
   },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin-site/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // After the site-wide rule, so the office app's own CSP replaces this site's on those paths.
+      { source: "/portals/:path+", headers: officeHeaders },
       // Listed after the site-wide rule so these values replace it on the portal pages.
       ...portals.flatMap((p) => [
         { source: `/${p}`, headers: portalHeaders },
