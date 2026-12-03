@@ -194,9 +194,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      // Checked before the filesystem so the office app owns every path under /portals. ":path+" needs at least
-      // one segment, which deliberately leaves bare /portals to this site's own hub page.
-      beforeFiles: [{ source: "/portals/:path+", destination: `${OFFICE_ORIGIN}/portals/:path+` }],
+      // Checked before the filesystem so the office app owns /portals and everything under it. ":path*" matches
+      // the bare path too, so clicking "Portals" in the nav lands in the office, which then sends the visitor to
+      // its sign-in page or straight to their workspace. This site's own /portals page is no longer served.
+      beforeFiles: [{ source: "/portals/:path*", destination: `${OFFICE_ORIGIN}/portals/:path*` }],
       // Unchanged: an array return is exactly afterFiles, so the legacy Apps Script portals behave as before.
       afterFiles: portals.map((p) => ({ source: `/${p}`, destination: `/${p}.html` })),
       fallback: [],
@@ -207,7 +208,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin-site/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // After the site-wide rule, so the office app's own CSP replaces this site's on those paths.
-      { source: "/portals/:path+", headers: officeHeaders },
+      { source: "/portals/:path*", headers: officeHeaders },
       // Listed after the site-wide rule so these values replace it on the portal pages.
       ...portals.flatMap((p) => [
         { source: `/${p}`, headers: portalHeaders },

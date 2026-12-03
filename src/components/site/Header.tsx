@@ -57,12 +57,15 @@ export function Header({
             </ul>
           </nav>
           <div className="hidden items-center gap-5 lg:flex">
-            <Link
+            {/* TRD Office is a separate application proxied at /portals, so this leaves the site: a plain
+                anchor does a full navigation instead of a client-side route change into a route that is
+                not part of this app. */}
+            <a
               href="/portals"
               className="text-[0.88rem] text-ink-3 transition-colors hover:text-ink"
             >
               Portals
-            </Link>
+            </a>
             <Link href="/contact" className="btn btn-gold py-2 text-[0.88rem]">
               Contact
             </Link>

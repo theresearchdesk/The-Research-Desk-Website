@@ -121,9 +121,14 @@ export function MobileNav({ whatsapp }: { whatsapp: string }) {
                 })}
                 {[...navLinks, { href: "/portals", label: "Portals" }].map((item) => (
                   <li key={item.href}>
+                    {/* /portals leaves this site for TRD Office (proxied), so it needs a full navigation. */}
+                    {item.href === "/portals" ? (
+                      <a href={item.href} className={row}>{item.label}</a>
+                    ) : (
                     <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined} className={row}>
                       {item.label === "Partner" ? "Partner with us" : item.label}
                     </Link>
+                    )}
                   </li>
                 ))}
               </ul>

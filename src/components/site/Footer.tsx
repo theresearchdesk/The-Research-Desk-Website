@@ -67,9 +67,13 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               <ul className="mt-5 space-y-2.5 text-[0.92rem]">
                 {col.links.map((l) => (
                   <li key={l.href}>
+                    {/* /portals leaves this site for TRD Office (proxied), so it needs a full navigation. */}
+                    {l.href === "/portals" ? (
+                      <a href={l.href} className="text-ink-2 transition-colors hover:text-ink">{l.label}</a>
+                    ) : (
                     <Link href={l.href} className="text-ink-2 transition-colors hover:text-ink">
                       {l.label}
-                    </Link>
+                    </Link>)}
                   </li>
                 ))}
               </ul>
